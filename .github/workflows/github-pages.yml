@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       STATIC_EXPORT: '1'
-      NEXT_PUBLIC_API_BASE_URL: https://api.llimonix.pw
+      NEXT_PUBLIC_API_BASE_URL: https://api.warp-api.cfd
       NEXT_PUBLIC_RYBBIT_ANALYTICS_SITE_ID: ${{ secrets.NEXT_PUBLIC_RYBBIT_ANALYTICS_SITE_ID }}
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
