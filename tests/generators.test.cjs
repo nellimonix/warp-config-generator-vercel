@@ -4,6 +4,7 @@ require('./register-typescript.cjs');
 
 const { defaultAwgOptions, normalizeAwgOptions, normalizeMtu } = require('../lib/awg.ts');
 const { buildConfig } = require('../lib/builders/index.ts');
+const captcha = require('../app/api/captcha/challenge/route.api.ts');
 const next = require('../app/api/generate/route.api.ts');
 const worker = require('../worker/api-handler.js');
 const pages = require('../functions/api/generate.js');
@@ -133,4 +134,46 @@ test('three API implementations export the selected settings with controlled Clo
       }
     }
   } finally { global.fetch = previousFetch; }
+});
+
+test('public Next API accepts new origins and still requires ALTCHA', async t => {
+  const previousSecret = process.env.ALTCHA_HMAC_SECRET;
+  process.env.ALTCHA_HMAC_SECRET = 'local-test-altcha-secret';
+  t.after(() => {
+    if (previousSecret === undefined) delete process.env.ALTCHA_HMAC_SECRET;
+    else process.env.ALTCHA_HMAC_SECRET = previousSecret;
+  });
+
+  const challengeUrl = 'https://api.example/api/captcha/challenge';
+  const generateUrl = 'https://api.example/api/generate';
+  const origin = 'https://new-generator.example';
+  const preflightHeaders = {
+    Origin: origin,
+    'Access-Control-Request-Method': 'POST',
+    'Access-Control-Request-Headers': 'Content-Type',
+  };
+  for (const [route, url] of [[captcha, challengeUrl], [next, generateUrl]]) {
+    const response = await route.OPTIONS(new Request(url, { method: 'OPTIONS', headers: preflightHeaders }));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+    assert.equal(response.headers.get('Access-Control-Allow-Credentials'), null);
+    assert.equal(response.headers.get('Access-Control-Allow-Methods'), 'POST, OPTIONS');
+    assert.equal(response.headers.get('Access-Control-Allow-Headers'), 'Content-Type');
+  }
+
+  const challenge = await captcha.POST(new Request(challengeUrl, { method: 'POST', headers: { Origin: origin } }));
+  assert.equal(challenge.status, 200);
+  assert.equal(challenge.headers.get('Access-Control-Allow-Origin'), '*');
+  assert.equal(challenge.headers.get('Cache-Control'), 'no-store');
+  assert.ok((await challenge.json()).signature);
+
+  const generation = await next.POST(new Request(generateUrl, {
+    method: 'POST',
+    headers: { Origin: origin, 'Content-Type': 'application/json' },
+    body: '{}',
+  }));
+  assert.equal(generation.status, 400);
+  assert.equal(generation.headers.get('Access-Control-Allow-Origin'), '*');
+  assert.equal(generation.headers.get('Cache-Control'), 'no-store');
+  assert.equal((await generation.json()).success, false);
 });
