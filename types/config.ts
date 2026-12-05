@@ -6,7 +6,7 @@ export type Awg30Key = 'contentPaddingAddition' | 'rekeyAfterTime' | 'rekeyTimeo
 
 export interface AwgOptions {
   protocols: AwgProtocol[];
-  junkPreset: 'default' | '30_10_30';
+  junkPreset: 'default' | '16_40_70' | '30_10_30';
   junk: Partial<Record<AwgJunkKey, string | number>>;
   ranges: Partial<Record<Awg30Key, string>>;
   randomTrailers: boolean;

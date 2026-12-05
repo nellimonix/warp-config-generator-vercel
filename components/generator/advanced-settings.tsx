@@ -78,10 +78,10 @@ export function AdvancedSettings({
         {selected.has('awg10') && <details className={sectionClass}>
           <AwgSummary>AWG 1.0 — шумовые пакеты</AwgSummary>
           <div className="flex flex-wrap gap-2 mt-3 mb-3" role="group" aria-label="Пресет шумовых пакетов">
-            {(['default', '30_10_30'] as const).map((preset) => <button key={preset} type="button" aria-pressed={awg.junkPreset === preset}
+            {(['default', '16_40_70'] as const).map((preset) => <button key={preset} type="button" aria-pressed={awg.junkPreset === preset}
               onClick={() => onAwgChange({ ...awg, junkPreset: preset, junk: {} })}
               className={`min-h-10 rounded-[var(--radius-sm)] px-3 text-[13px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--amber-300)] ${awg.junkPreset === preset ? 'bg-[var(--amber-900)] text-[var(--amber-300)]' : 'bg-[var(--surface-3)] text-[var(--text-muted)]'}`}>
-              {preset === 'default' ? '4 / 40 / 70' : '30 / 10 / 30'}
+              {Object.values(AWG_JUNK_PRESETS[preset]).join(' / ')}
             </button>)}
           </div>
           <div className="grid grid-cols-3 gap-2">

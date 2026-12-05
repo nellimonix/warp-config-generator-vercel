@@ -3,7 +3,7 @@ import { DEVICE_PROFILES, WARP_PUBLIC_KEY } from './shared';
 import { reservedToDashed } from '../crypto';
 
 export function buildThrone(p: BuildParams): string {
-  const prof = DEVICE_PROFILES[p.deviceType];
+  const prof = p.awg?.junk ?? DEVICE_PROFILES[p.deviceType];
   const cleanKey = p.privateKey.replace(/=$/, '');
   const reserved = reservedToDashed(p.reserved);
 

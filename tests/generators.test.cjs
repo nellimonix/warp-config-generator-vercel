@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 require('./register-typescript.cjs');
 
-const { defaultAwgOptions, normalizeAwgOptions, normalizeMtu } = require('../lib/awg.ts');
+const { awgOptionsForRequest, defaultAwgOptions, normalizeAwgOptions, normalizeMtu } = require('../lib/awg.ts');
 const { buildConfig } = require('../lib/builders/index.ts');
 const captcha = require('../app/api/captcha/challenge/route.api.ts');
 const next = require('../app/api/generate/route.api.ts');
@@ -44,6 +44,27 @@ test('presets, custom values, disabled parameters and AWG 3.1 flags', () => {
   assert.match(text, /DisableCookies = on/);
   assert.ok(!normalizeAwgOptions({ ...input, disableCookies: false }).protocols.includes('awg31'));
   assert.doesNotThrow(() => normalizeAwgOptions({ ...input, protocols: [], ranges: { rekeyTimeout: 'bad' }, junk: { jc: 'bad' } }));
+});
+
+test('default and second junk presets export the requested values', () => {
+  const second = normalizeAwgOptions({ ...defaultAwgOptions(), junkPreset: '16_40_70' });
+  for (const [awg, [jc, jmin, jmax]] of [[undefined, [6, 10, 50]], [second, [16, 40, 70]]]) {
+    const params = { ...fixture, awg };
+    for (const format of ['wireguard', 'wiresock']) {
+      assert.ok(buildConfig(format, params).includes(`Jc = ${jc}\nJmin = ${jmin}\nJmax = ${jmax}\n`));
+    }
+    assert.ok(buildConfig('clash', params).includes(`    jc: ${jc}\n    jmin: ${jmin}\n    jmax: ${jmax}\n`));
+    const throne = new URL(buildConfig('throne', params)).searchParams;
+    assert.deepEqual(['junk_packet_count', 'junk_packet_min_size', 'junk_packet_max_size'].map(key => throne.get(key)), [jc, jmin, jmax].map(String));
+  }
+});
+
+test('browser requests send explicit junk values with a compatible preset key', () => {
+  const defaults = defaultAwgOptions();
+  assert.deepEqual(awgOptionsForRequest(defaults), { ...defaults, junk: { jc: 6, jmin: 10, jmax: 50 } });
+
+  const second = { ...defaults, junkPreset: '16_40_70', junk: { jc: '', jmin: '45' } };
+  assert.deepEqual(awgOptionsForRequest(second), { ...defaults, junk: { jc: 16, jmin: 45, jmax: 70 } });
 });
 
 test('invalid active AWG values and MTU are rejected', () => {

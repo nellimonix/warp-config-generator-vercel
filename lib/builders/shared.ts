@@ -1,8 +1,9 @@
 import type { DeviceType, DeviceProfile, DNSConfig } from '@/types';
+import { AWG_JUNK_PRESETS } from '../awg';
 
 export const DEVICE_PROFILES: Record<DeviceType, DeviceProfile> = {
-  phone: { jc: 4, jmin: 40, jmax: 70 },
-  awg15: { jc: 4, jmin: 40, jmax: 70 },
+  phone: AWG_JUNK_PRESETS.default,
+  awg15: AWG_JUNK_PRESETS.default,
 };
 
 export const DNS: DNSConfig = {

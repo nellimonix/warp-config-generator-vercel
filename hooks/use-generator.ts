@@ -7,7 +7,7 @@ import { getEndpointValue, isExternalEndpoint } from '@/config/endpoints';
 import { DEFAULT_DNS_ID, isCommunityDns } from '@/config/dns';
 import { trackEvent } from '@/lib/analytics';
 import { apiUrl } from '@/lib/api-url';
-import { defaultAwgOptions, normalizeAwgOptions, normalizeMtu } from '@/lib/awg';
+import { awgOptionsForRequest, defaultAwgOptions, normalizeAwgOptions, normalizeMtu } from '@/lib/awg';
 
 export interface GeneratorState {
   awg: AwgOptions;
@@ -192,7 +192,8 @@ export function useGenerator() {
           excludeLan: state.configFormat === 'xray' ? false : state.excludeLan,
           persistentKeepalive,
           customI1Domain,
-          awg: state.configFormat === 'xray' || (state.configFormat === 'clash' && state.clashProtocol === 'masque') ? undefined : state.awg,
+          awg: state.configFormat === 'xray' || (state.configFormat === 'clash' && state.clashProtocol === 'masque')
+            ? undefined : awgOptionsForRequest(state.awg),
           mtu: state.mtu === '' ? undefined : Number(state.mtu),
         }),
       });

@@ -17,12 +17,17 @@ export const AWG30_PARAMETERS: { key: Awg30Key; name: string; yaml: string; defa
 ];
 
 export const AWG_JUNK_PRESETS = {
-  default: { jc: 4, jmin: 40, jmax: 70 },
+  default: { jc: 6, jmin: 10, jmax: 50 },
+  '16_40_70': { jc: 16, jmin: 40, jmax: 70 },
   '30_10_30': { jc: 30, jmin: 10, jmax: 30 },
 };
 
 export function defaultAwgOptions(): AwgOptions {
   return { protocols: ['awg10', 'awg20'], junkPreset: 'default', junk: {}, ranges: {}, randomTrailers: true, disableCookies: true };
+}
+
+export function awgOptionsForRequest(options: AwgOptions): AwgOptions {
+  return { ...options, junkPreset: 'default', junk: normalizeAwgOptions(options).junk };
 }
 
 export function normalizeAwgOptions(input?: AwgOptions): ResolvedAwgOptions {
