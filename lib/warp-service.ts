@@ -2,6 +2,7 @@ import type { ClashProtocol, ConfigFormat, BuildParams } from '@/types';
 import type { GenerateRequest, GenerateResult, CloudflareWarpResponse } from '@/types';
 import { generateKeyPair, generateMasqueKeyPair, toBase64 } from './crypto';
 import { registerClient, enableWarp, registerMasqueClient } from './cloudflare-client';
+import { withCloudflareProxy } from './cloudflare-proxy';
 import { resolveAllowedIPs } from '@/config/services-loader';
 import { buildDnsLine, isCommunityDns, DEFAULT_DNS_ID } from '@/config/dns';
 import { buildConfig, buildConfigForQR } from './builders';
@@ -39,24 +40,26 @@ export async function generateWarpConfig(req: GenerateRequest): Promise<Generate
         ? generateRandomWireGuardEndpoint()
         : effectiveReq.endpoint,
     };
-    const params = await createBuildParams(requestWithEndpoint, clashProtocol);
-
-    if (format === 'clash' && (clashProtocol === 'masque' || clashProtocol === 'awg_masque')) {
-      const keys = await generateMasqueKeyPair();
-      const registration = await registerMasqueClient(keys.publicKey);
-      const endpoint = effectiveReq.endpointRandom
-        ? generateRandomMasqueEndpoint()
-        : MASQUE_DEFAULT_ENDPOINT;
-      params.masque = {
-        privateKey: keys.privateKey,
-        publicKey: registration.publicKey,
-        clientIPv4: registration.clientIPv4,
-        clientIPv6: registration.clientIPv6,
-        server: endpoint.server,
-        port: endpoint.port,
-        sni: MASQUE_DEFAULT_SNI,
-      };
-    }
+    const params = await withCloudflareProxy(async () => {
+      const params = await createBuildParams(requestWithEndpoint, clashProtocol);
+      if (format === 'clash' && (clashProtocol === 'masque' || clashProtocol === 'awg_masque')) {
+        const keys = await generateMasqueKeyPair();
+        const registration = await registerMasqueClient(keys.publicKey);
+        const endpoint = effectiveReq.endpointRandom
+          ? generateRandomMasqueEndpoint()
+          : MASQUE_DEFAULT_ENDPOINT;
+        params.masque = {
+          privateKey: keys.privateKey,
+          publicKey: registration.publicKey,
+          clientIPv4: registration.clientIPv4,
+          clientIPv6: registration.clientIPv6,
+          server: endpoint.server,
+          port: endpoint.port,
+          sni: MASQUE_DEFAULT_SNI,
+        };
+      }
+      return params;
+    });
 
     const configText = buildConfig(format, params);
 

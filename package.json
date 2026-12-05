@@ -31,7 +31,8 @@
     "server-only": "^0.0.1",
     "tailwind-merge": "^2.5.5",
     "tailwindcss-animate": "^1.0.7",
-    "tweetnacl": "latest"
+    "tweetnacl": "latest",
+    "undici": "7.30.3"
   },
   "devDependencies": {
     "@types/node": "^22",

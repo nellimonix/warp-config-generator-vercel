@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  serverExternalPackages: ['undici'],
   typescript: {
     ignoreBuildErrors: true,
   },

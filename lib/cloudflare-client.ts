@@ -1,5 +1,6 @@
 import type { CloudflareRegisterResponse, CloudflareWarpResponse } from '@/types';
 import { Buffer } from 'buffer';
+import { cloudflareFetch } from './cloudflare-proxy';
 
 const BASE_URL = 'https://api.cloudflareclient.com/v0i1909051800';
 const MASQUE_BASE_URL = 'https://api.cloudflareclient.com/v0a4471';
@@ -33,7 +34,7 @@ export async function registerClient(
     locale: 'en_US',
   };
 
-  const res = await fetch(`${BASE_URL}/reg`, {
+  const res = await cloudflareFetch(`${BASE_URL}/reg`, {
     method: 'POST',
     headers: DEFAULT_HEADERS,
     body: JSON.stringify(body),
@@ -54,7 +55,7 @@ export async function enableWarp(
   clientId: string,
   token: string
 ): Promise<CloudflareWarpResponse> {
-  const res = await fetch(`${BASE_URL}/reg/${clientId}`, {
+  const res = await cloudflareFetch(`${BASE_URL}/reg/${clientId}`, {
     method: 'PATCH',
     headers: { ...DEFAULT_HEADERS, Authorization: `Bearer ${token}` },
     body: JSON.stringify({ warp_enabled: true }),
@@ -116,7 +117,7 @@ async function masqueRequest(
   token?: string,
   body?: Record<string, unknown>,
 ): Promise<any> {
-  const res = await fetch(`${MASQUE_BASE_URL}/${path}`, {
+  const res = await cloudflareFetch(`${MASQUE_BASE_URL}/${path}`, {
     method,
     headers: token ? { ...MASQUE_HEADERS, Authorization: `Bearer ${token}` } : MASQUE_HEADERS,
     body: body ? JSON.stringify(body) : undefined,
