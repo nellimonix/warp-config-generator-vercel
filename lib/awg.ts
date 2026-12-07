@@ -89,7 +89,7 @@ export function awgInterfaceLines(awg: ResolvedAwgOptions, i1: string, wiresockD
   const lines: string[] = [];
   if (selected.has('awg10')) lines.push('S1 = 0', 'S2 = 0', 'S3 = 0', 'S4 = 0', `Jc = ${awg.junk.jc}`, `Jmin = ${awg.junk.jmin}`, `Jmax = ${awg.junk.jmax}`, 'H1 = 1', 'H2 = 2', 'H3 = 3', 'H4 = 4');
   if (selected.has('awg20')) {
-    if (wiresockDomain) lines.push(`Id = ${wiresockDomain}`, 'Ip = quic', 'Ib = firefox');
+    if (wiresockDomain) lines.push(`Id = ${wiresockDomain}`, 'Ip = quic', 'Ib = curl');
     else lines.push(...i1.split('\n'));
   }
   if (selected.has('awg30')) lines.push(...AWG30_PARAMETERS.map(({ key, name }) => `${name} = ${awg.ranges[key]}`));
