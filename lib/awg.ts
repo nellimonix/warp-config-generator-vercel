@@ -7,13 +7,13 @@ export const AWG_PROTOCOLS: { id: AwgProtocol; label: string }[] = [
   { id: 'awg31', label: 'AWG 3.1' },
 ];
 
-export const AWG30_PARAMETERS: { key: Awg30Key; name: string; yaml: string; default: string }[] = [
-  { key: 'contentPaddingAddition', name: 'ContentPaddingAddition', yaml: 'content-padding-addition', default: '27-97' },
-  { key: 'rekeyAfterTime', name: 'RekeyAfterTime', yaml: 'rekey-after-time', default: '116-131' },
-  { key: 'rekeyTimeout', name: 'RekeyTimeout', yaml: 'rekey-timeout', default: '6-9' },
-  { key: 'rejectAfterTime', name: 'RejectAfterTime', yaml: 'reject-after-time', default: '171-196' },
-  { key: 'keepaliveTimeout', name: 'KeepaliveTimeout', yaml: 'keepalive-timeout', default: '9-16' },
-  { key: 'maxHandshakeAttempts', name: 'MaxHandshakeAttempts', yaml: 'max-handshake-attempts', default: '18-26' },
+export const AWG30_PARAMETERS: { key: Awg30Key; name: string; yaml: string; default: string; random: [number, number, number, number] }[] = [
+  { key: 'contentPaddingAddition', name: 'ContentPaddingAddition', yaml: 'content-padding-addition', default: '27-97', random: [5, 49, 50, 110] },
+  { key: 'rekeyAfterTime', name: 'RekeyAfterTime', yaml: 'rekey-after-time', default: '116-131', random: [50, 99, 100, 150] },
+  { key: 'rekeyTimeout', name: 'RekeyTimeout', yaml: 'rekey-timeout', default: '6-9', random: [3, 9, 10, 15] },
+  { key: 'rejectAfterTime', name: 'RejectAfterTime', yaml: 'reject-after-time', default: '171-196', random: [50, 99, 100, 200] },
+  { key: 'keepaliveTimeout', name: 'KeepaliveTimeout', yaml: 'keepalive-timeout', default: '9-16', random: [5, 10, 11, 25] },
+  { key: 'maxHandshakeAttempts', name: 'MaxHandshakeAttempts', yaml: 'max-handshake-attempts', default: '18-26', random: [5, 24, 25, 40] },
 ];
 
 export const AWG_JUNK_PRESETS = {
@@ -37,6 +37,9 @@ export function normalizeAwgOptions(input?: AwgOptions): ResolvedAwgOptions {
     throw new Error('Выберите допустимые версии AWG.');
   }
   const protocols = AWG_PROTOCOLS.filter(({ id }) => value.protocols.includes(id)).map(({ id }) => id);
+  if (value.mask !== undefined && !['fixed', 'random', 'sip'].includes(value.mask)) {
+    throw new Error('Проверьте дополнительные настройки.');
+  }
   const preset = value.junkPreset ?? 'default';
   if (!Object.hasOwn(AWG_JUNK_PRESETS, preset)) throw new Error('Неизвестный пресет AWG 1.0.');
   const junk = { ...AWG_JUNK_PRESETS[preset] };
@@ -67,7 +70,7 @@ export function normalizeAwgOptions(input?: AwgOptions): ResolvedAwgOptions {
   }
   const randomTrailers = protocols.includes('awg31') && (value.randomTrailers ?? true);
   const disableCookies = protocols.includes('awg31') && (value.disableCookies ?? true);
-  return { protocols: protocols.filter((id) => id !== 'awg31' || randomTrailers || disableCookies), junkPreset: preset, junk, ranges, randomTrailers, disableCookies };
+  return { ...(value.mask && { mask: value.mask }), protocols: protocols.filter((id) => id !== 'awg31' || randomTrailers || disableCookies), junkPreset: preset, junk, ranges, randomTrailers, disableCookies };
 }
 
 export function normalizeMtu(value?: number, ipv6 = true): number {
@@ -87,7 +90,7 @@ export function awgInterfaceLines(awg: ResolvedAwgOptions, i1: string, wiresockD
   if (selected.has('awg10')) lines.push('S1 = 0', 'S2 = 0', 'S3 = 0', 'S4 = 0', `Jc = ${awg.junk.jc}`, `Jmin = ${awg.junk.jmin}`, `Jmax = ${awg.junk.jmax}`, 'H1 = 1', 'H2 = 2', 'H3 = 3', 'H4 = 4');
   if (selected.has('awg20')) {
     if (wiresockDomain) lines.push(`Id = ${wiresockDomain}`, 'Ip = quic', 'Ib = firefox');
-    else lines.push(i1);
+    else lines.push(...i1.split('\n'));
   }
   if (selected.has('awg30')) lines.push(...AWG30_PARAMETERS.map(({ key, name }) => `${name} = ${awg.ranges[key]}`));
   if (selected.has('awg31')) {
@@ -99,7 +102,8 @@ export function awgInterfaceLines(awg: ResolvedAwgOptions, i1: string, wiresockD
 
 export function awgClashLines(awg: ResolvedAwgOptions, i1: string): string[] {
   const names: Record<string, string> = { RandomTrailers: 'random-trailers', DisableCookies: 'disable-cookies' };
-  return awgInterfaceLines(awg, i1).map((line) => {
+  const version = awg.protocols.includes('awg30') || awg.protocols.includes('awg31') ? ['    version: 3'] : [];
+  const fields = awgInterfaceLines(awg, i1).map((line) => {
     const separator = line.indexOf(' = ');
     const name = line.slice(0, separator);
     const value = line.slice(separator + 3);
@@ -107,4 +111,5 @@ export function awgClashLines(awg: ResolvedAwgOptions, i1: string): string[] {
     const key = parameter?.yaml ?? names[name] ?? name.toLowerCase();
     return `    ${key}: ${value === 'on' ? 'true' : value}`;
   });
+  return [...version, ...fields];
 }

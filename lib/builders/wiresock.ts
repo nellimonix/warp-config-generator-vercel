@@ -1,19 +1,11 @@
 import type { BuildParams } from '@/types';
 import { MTU } from './shared';
 import { awgInterfaceLines, normalizeAwgOptions } from '../awg';
-
-const MASKING_DOMAINS = [
-  'ozon.ru', 'apteka.ru', 'mail.ru', 'psbank.ru', 'lenta.ru',
-  'www.pochta.ru', 'rzd.ru', 'rutube.ru', 'gosuslugi.ru',
-];
-
-function randomDomain(): string {
-  return MASKING_DOMAINS[Math.floor(Math.random() * MASKING_DOMAINS.length)];
-}
+import { randomMaskingDomain } from '../masking-domains';
 
 export function buildWiresock(p: BuildParams): string {
   const address = p.includeIPv6 ? `${p.clientIPv4}, ${p.clientIPv6}` : p.clientIPv4;
-  const maskDomain = p.maskDomain?.trim() || randomDomain();
+  const maskDomain = p.maskDomain?.trim() || randomMaskingDomain();
 
   const lines = [
     '[Interface]',

@@ -7,7 +7,7 @@ import { resolveAllowedIPs } from '@/config/services-loader';
 import { buildDnsLine, isCommunityDns, DEFAULT_DNS_ID } from '@/config/dns';
 import { buildConfig, buildConfigForQR } from './builders';
 import { pickI1 } from './builders/shared';
-import { generateI1Line } from './quic';
+import { resolveAwgMasks } from './awg-masks';
 import { generateQR, unsupportedQR } from './qr-generator';
 import { getFileName, getFormatInfo, supportsQR } from '@/config/formats';
 import { generateRandomMasqueEndpoint, generateRandomWireGuardEndpoint } from './endpoint-pool';
@@ -112,7 +112,7 @@ async function createBuildParams(req: GenerateRequest, clashProtocol: ClashProto
   const awg = normalizeAwgOptions(req.configFormat === 'xray' || clashProtocol === 'masque' ? undefined : req.awg);
   const usesMask = clashProtocol !== 'masque' && (req.configFormat === 'xray' || awg.protocols.includes('awg20'));
   const domain = usesMask ? sanitizeDomain(req.customI1Domain) : undefined;
-  const i1 = domain && req.configFormat !== 'wiresock' ? await generateI1Line(domain) : pickI1();
+  const masks = await resolveAwgMasks(req.configFormat, usesMask, awg.mask, domain, pickI1);
   const keepalive = normalizeKeepalive(req.persistentKeepalive);
   const base: BuildParams = {
     mtu: normalizeMtu(req.mtu, ipv6),
@@ -128,7 +128,7 @@ async function createBuildParams(req: GenerateRequest, clashProtocol: ClashProto
     dns: buildDnsLine(dnsId, ipv6),
     includeIPv6: ipv6,
     persistentKeepalive: keepalive,
-    i1,
+    ...masks,
     maskDomain: domain,
     clashProtocol,
   };
