@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { fetch as undiciFetch, ProxyAgent } from 'undici';
 
 interface ProxyCredentials {
-  uri: URL;
+  uri: string;
   token: string;
 }
 
@@ -26,14 +26,14 @@ function readProxies(file: string): ProxyCredentials[] {
     if (!rows.size) throw new TypeError();
 
     return Array.from(rows, row => {
-      const match = /^(?<credentials>[^:\r\n]+:.+)@(?<host>\[[\da-f:.]+\]|[\w.-]+):(?<port>\d+)$/i.exec(row);
-      if (!match?.groups) throw new TypeError();
+      const match = /^([^:\r\n]+:.+)@(\[[\da-f:.]+\]|[\w.-]+):(\d+)$/i.exec(row);
+      if (!match) throw new TypeError();
 
-      const { credentials, host, port } = match.groups;
+      const [, credentials, host, port] = match;
       const uri = new URL(`http://${host}:${port}`);
       if (uri.port === '0') throw new TypeError();
 
-      return { uri, token: `Basic ${Buffer.from(credentials).toString('base64')}` };
+      return { uri: uri.href, token: `Basic ${Buffer.from(credentials).toString('base64')}` };
     });
   } catch {
     throw new TypeError('fetch failed');
