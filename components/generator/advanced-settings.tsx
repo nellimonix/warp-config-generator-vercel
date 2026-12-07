@@ -3,7 +3,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Toggle } from './toggle';
 import { AWG30_PARAMETERS, AWG_JUNK_PRESETS } from '@/lib/awg';
-import type { AwgJunkKey, AwgOptions, ConfigFormat } from '@/types';
+import type { AwgMask, AwgJunkKey, AwgOptions, ConfigFormat } from '@/types';
 
 interface AdvancedSettingsProps {
   awg: AwgOptions;
@@ -78,10 +78,10 @@ export function AdvancedSettings({
         {selected.has('awg10') && <details className={sectionClass}>
           <AwgSummary>AWG 1.0 — шумовые пакеты</AwgSummary>
           <div className="flex flex-wrap gap-2 mt-3 mb-3" role="group" aria-label="Пресет шумовых пакетов">
-            {(['default', '30_10_30'] as const).map((preset) => <button key={preset} type="button" aria-pressed={awg.junkPreset === preset}
+            {(['default', '16_40_70'] as const).map((preset) => <button key={preset} type="button" aria-pressed={awg.junkPreset === preset}
               onClick={() => onAwgChange({ ...awg, junkPreset: preset, junk: {} })}
               className={`min-h-10 rounded-[var(--radius-sm)] px-3 text-[13px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--amber-300)] ${awg.junkPreset === preset ? 'bg-[var(--amber-900)] text-[var(--amber-300)]' : 'bg-[var(--surface-3)] text-[var(--text-muted)]'}`}>
-              {preset === 'default' ? '4 / 40 / 70' : '30 / 10 / 30'}
+              {Object.values(AWG_JUNK_PRESETS[preset]).join(' / ')}
             </button>)}
           </div>
           <div className="grid grid-cols-3 gap-2">
@@ -98,6 +98,15 @@ export function AdvancedSettings({
         {customMask && <details className={sectionClass}>
           <AwgSummary>{xray ? 'QUIC-маска Xray' : 'AWG 2.0 — маскировка'}</AwgSummary>
           <div className="mt-3 space-y-2">
+            {configFormat === 'wireguard' && !customI1Enabled && <label className="block text-[13px] text-[var(--text-muted)]">
+              Маска AWG
+              <select className={inputClass} value={awg.mask ?? 'fixed'}
+                onChange={(event) => onAwgChange({ ...awg, mask: event.target.value as AwgMask })}>
+                <option value="fixed">Фиксированная QUIC</option>
+                <option value="random">QUIC со случайным доменом</option>
+                <option value="sip">SIP</option>
+              </select>
+            </label>}
             <Toggle checked={customI1Enabled} onChange={onCustomI1EnabledChange} label={configFormat === 'wiresock' ? 'Собственный SNI' : 'Собственный I1'} />
             {customI1Enabled && <input aria-label="Домен маскировки" type="text" value={customI1Domain} maxLength={253}
               onChange={(event) => onCustomI1DomainChange(event.target.value)} placeholder="Домен, например www.cloudflare.com"
@@ -119,11 +128,10 @@ export function AdvancedSettings({
           </div>
           <div className="mt-3 flex flex-wrap gap-4">
             <button type="button" className="min-h-10 text-[13px] text-[var(--amber-300)]" onClick={() => {
-              const ranges = Object.fromEntries(AWG30_PARAMETERS.map(({ key, default: range }) => {
-                const [min, max] = range.split('-').map(Number);
-                const start = Math.floor(Math.random() * (max - min + 1)) + min;
-                return [key, `${start}-${Math.floor(Math.random() * (max - start + 1)) + start}`];
-              }));
+              const pick = (min: number, max: number) => min + Math.floor(Math.random() * (max - min + 1));
+              const ranges = Object.fromEntries(AWG30_PARAMETERS.map(({ key, random: [a, b, c, d] }) =>
+                [key, [pick(a, b), pick(c, d)].join('-')]
+              ));
               onAwgChange({ ...awg, ranges });
             }}>Случайно</button>
             <button type="button" className="min-h-10 text-[13px] text-[var(--text-muted)]" onClick={() => onAwgChange({ ...awg, ranges: {} })}>Сбросить диапазоны</button>

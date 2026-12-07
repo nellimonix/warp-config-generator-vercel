@@ -3,6 +3,9 @@ const { test } = require('node:test');
 require('./register-typescript.cjs');
 
 const { defaultAwgOptions, normalizeAwgOptions, normalizeMtu } = require('../lib/awg.ts');
+const { resolveAwgMasks } = require('../lib/awg-masks.ts');
+const { MASKING_DOMAINS } = require('../lib/masking-domains.ts');
+const { buildDnsLine } = require('../config/dns.ts');
 const { buildConfig } = require('../lib/builders/index.ts');
 const next = require('../app/api/generate/route.ts');
 const worker = require('../worker/api-handler.js');
@@ -28,6 +31,7 @@ test('all sixteen independent AWG combinations reach every supported builder', (
         : ['Jc =', format === 'wiresock' ? 'Id =' : 'I1 =', 'ContentPaddingAddition =', 'RandomTrailers ='];
       fields.forEach((field, index) => assert.equal(text.includes(field), selected.includes(protocols[index]), `${format} ${selected}: ${field}`));
       assert.match(text, format === 'clash' ? /mtu: 1380/ : /MTU = 1380/);
+      if (format === 'clash') assert.equal(text.includes('    version: 3'), selected.includes('awg30') || selected.includes('awg31'));
       if (!selected.length) assert.ok(!text.includes('amnezia-wg-option'));
     }
   }
@@ -43,6 +47,32 @@ test('presets, custom values, disabled parameters and AWG 3.1 flags', () => {
   assert.match(text, /DisableCookies = on/);
   assert.ok(!normalizeAwgOptions({ ...input, disableCookies: false }).protocols.includes('awg31'));
   assert.doesNotThrow(() => normalizeAwgOptions({ ...input, protocols: [], ranges: { rekeyTimeout: 'bad' }, junk: { jc: 'bad' } }));
+});
+
+test('mask selection and mixed Clash exports preserve each profile and custom domain', async () => {
+  const options = normalizeAwgOptions({ ...defaultAwgOptions(), protocols });
+  const resolve = (format, selection, domain) => resolveAwgMasks(format, true, selection, domain, () => fixture.i1);
+  const fixed = await resolve('wireguard', 'fixed');
+  const sip = await resolve('wireguard', 'sip');
+  assert.match(sip.i1, /^I1 = <b 0x494e56495445[0-9a-f]+>\nI2 = <b 0x534950[0-9a-f]+>$/);
+  const random = await resolve('wireguard', 'random');
+  assert.match(random.i1, /^I1 = <b 0x[0-9a-f]+>$/);
+  assert.notEqual(fixed.i1, random.i1);
+  assert.equal(MASKING_DOMAINS.length, 38);
+  const masks = await resolve('clash');
+  assert.deepEqual(masks.clashMasks.map(({ mask }) => mask.includes('I2 =')), [false, false, true]);
+  const yaml = buildConfig('clash', { ...fixture, awg: options, ...masks });
+  for (const profile of masks.clashMasks) {
+    assert.ok(yaml.includes('- name: "' + profile.name + '"'));
+    assert.ok(yaml.includes('    - "' + profile.name + '"'));
+  }
+  assert.equal(yaml.match(/    version: 3/g).length, 3);
+  assert.match(yaml, /    i2: <b 0x534950/);
+  const custom = await resolve('clash', 'sip', 'example.com');
+  assert.equal(custom.clashMasks, undefined);
+  assert.match(custom.i1, /^I1 = <b 0x[0-9a-f]+>$/);
+  assert.equal((await resolve('xray')).i1, fixture.i1);
+  assert.deepEqual(await resolveAwgMasks('clash', false, undefined, undefined, () => fixture.i1), { i1: '' });
 });
 
 test('invalid active AWG values and MTU are rejected', () => {
@@ -124,6 +154,18 @@ test('three API implementations export the selected settings with controlled Clo
             assert.equal(text.includes(format === 'clash' ? '    i1:' : format === 'wiresock' ? 'Id =' : 'I1 ='), selected.includes('awg20'));
           }
         }
+      }
+      for (const dnsId of ['geodema', 'quad9', 'mafioznik', 'malw', 'geohide']) {
+        const body = { configFormat: 'wireguard', deviceType: 'awg15', siteMode: 'all', selectedServices: [],
+          endpoint: fixture.endpoint, dnsId, ipv6: true, ...(dnsId === 'geodema' ? {} : { awg: { ...defaultAwgOptions(), mask: 'sip' } }) };
+        const request = new Request('http://localhost/api/generate', { method: 'POST', body: JSON.stringify(body) });
+        const response = backend === next ? await next.POST(request) : await backend.onRequestPost({ request, env: {} });
+        const result = await response.json();
+        assert.equal(response.status, 200, JSON.stringify(result));
+        const text = Buffer.from(result.content.configBase64, 'base64').toString('utf8');
+        assert.ok(text.includes('DNS = ' + buildDnsLine(dnsId, true) + '\n'));
+        if (dnsId !== 'geodema') assert.match(text, /^I2 = <b 0x534950/m);
+        assert.match(text, /Jc = 6\nJmin = 10\nJmax = 50/);
       }
       if (backend !== next) {
         const before = requests;

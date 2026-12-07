@@ -18,9 +18,12 @@ export function buildClash(p: BuildParams): string {
   const names: string[] = [];
 
   if (includeAwg) {
-    const options = awgClashLines(p.awg ?? normalizeAwgOptions(), p.i1);
-    names.push('[WARP-AWG] Default');
-    proxies.push(`- name: "[WARP-AWG] Default"
+    const awg = p.awg ?? normalizeAwgOptions();
+    const profiles = p.clashMasks ?? [{ name: '[WARP-AWG] Default', mask: p.i1 }];
+    for (const { name, mask } of profiles) {
+      const options = awgClashLines(awg, mask);
+      names.push(name);
+      proxies.push(`- name: "${name}"
   type: wireguard
   private-key: ${p.privateKey}
   server: ${server}
@@ -34,6 +37,7 @@ ${p.includeIPv6 ? `  ipv6: ${p.clientIPv6}\n` : ''}  public-key: ${p.publicKey}
   remote-dns-resolve: true
   dns: [${dnsList}]
 ${p.persistentKeepalive !== undefined ? `  persistent-keepalive: ${p.persistentKeepalive}\n` : ''}${options.length ? `  amnezia-wg-option:\n${options.join('\n')}` : ''}`);
+    }
   }
 
   if (includeMasque && p.masque) {

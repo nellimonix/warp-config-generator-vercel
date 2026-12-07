@@ -1,12 +1,15 @@
 export type ConfigFormat = 'wireguard' | 'throne' | 'clash' | 'nekoray' | 'husi' | 'karing' | 'wiresock' | 'xray';
 
+export type AwgMask = 'fixed' | 'random' | 'sip';
+
 export type AwgProtocol = 'awg10' | 'awg20' | 'awg30' | 'awg31';
 export type AwgJunkKey = 'jc' | 'jmin' | 'jmax';
 export type Awg30Key = 'contentPaddingAddition' | 'rekeyAfterTime' | 'rekeyTimeout' | 'rejectAfterTime' | 'keepaliveTimeout' | 'maxHandshakeAttempts';
 
 export interface AwgOptions {
   protocols: AwgProtocol[];
-  junkPreset: 'default' | '30_10_30';
+  mask?: AwgMask;
+  junkPreset: 'default' | '16_40_70' | '30_10_30';
   junk: Partial<Record<AwgJunkKey, string | number>>;
   ranges: Partial<Record<Awg30Key, string>>;
   randomTrailers: boolean;
@@ -63,6 +66,7 @@ export interface BuildParams {
   persistentKeepalive?: number;
   /** Full `I1 = <b 0x...>` line — default constant or generated from a custom domain. */
   i1: string;
+  clashMasks?: { name: string; mask: string }[];
   /** Raw domain from "custom I1" — used as WireSock `Id` verbatim (no crypto). */
   maskDomain?: string;
   clashProtocol?: ClashProtocol;
