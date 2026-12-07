@@ -31,6 +31,7 @@ test('all sixteen independent AWG combinations reach every supported builder', (
         : ['Jc =', format === 'wiresock' ? 'Id =' : 'I1 =', 'ContentPaddingAddition =', 'RandomTrailers ='];
       fields.forEach((field, index) => assert.equal(text.includes(field), selected.includes(protocols[index]), `${format} ${selected}: ${field}`));
       assert.match(text, format === 'clash' ? /mtu: 1380/ : /MTU = 1380/);
+      if (format === 'wiresock') assert.equal(text.includes('Ip = quic\nIb = curl\n'), selected.includes('awg20'));
       if (format === 'clash') assert.equal(text.includes('    version: 3'), selected.includes('awg30') || selected.includes('awg31'));
       if (!selected.length) assert.ok(!text.includes('amnezia-wg-option'));
     }
