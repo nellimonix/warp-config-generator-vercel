@@ -53,6 +53,13 @@ export const DNS_PROVIDERS: DnsProvider[] = [
     isCommunity: true,
   },
   {
+    id: 'bezmezhau',
+    label: 'bezmezhau.com',
+    ipv4: ['143.20.64.55', '31.58.216.201'],
+    ipv6: [],
+    isCommunity: true,
+  },
+  {
     id: 'geodema',
     label: 'dns.geodema.love',
     ipv4: ['179.236.130.10', '179.236.130.11'],
