@@ -156,7 +156,7 @@ test('three API implementations export the selected settings with controlled Clo
           }
         }
       }
-      for (const dnsId of ['geodema', 'quad9', 'mafioznik', 'malw', 'geohide']) {
+      for (const dnsId of ['bezmezhau', 'geodema', 'quad9', 'mafioznik', 'malw', 'geohide']) {
         const body = { configFormat: 'wireguard', deviceType: 'awg15', siteMode: 'all', selectedServices: [],
           endpoint: fixture.endpoint, dnsId, ipv6: true, ...(dnsId === 'geodema' ? {} : { awg: { ...defaultAwgOptions(), mask: 'sip' } }) };
         const request = new Request('http://localhost/api/generate', { method: 'POST', body: JSON.stringify(body) });
@@ -165,6 +165,7 @@ test('three API implementations export the selected settings with controlled Clo
         assert.equal(response.status, 200, JSON.stringify(result));
         const text = Buffer.from(result.content.configBase64, 'base64').toString('utf8');
         assert.ok(text.includes('DNS = ' + buildDnsLine(dnsId, true) + '\n'));
+        if (dnsId === 'bezmezhau') assert.match(text, /^DNS = 143\.20\.64\.55, 31\.58\.216\.201$/m);
         if (dnsId !== 'geodema') assert.match(text, /^I2 = <b 0x534950/m);
         assert.match(text, /Jc = 6\nJmin = 10\nJmax = 50/);
       }
